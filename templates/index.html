@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Call Transcript Analyzer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 40px;
+        }
+
+        .upload-section {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 2px dashed #dee2e6;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .upload-section:hover {
+            border-color: #4facfe;
+            background: #f0f8ff;
+        }
+
+        .upload-section.dragover {
+            border-color: #4facfe;
+            background: #e3f2fd;
+            transform: scale(1.02);
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            margin: 20px 0;
+        }
+
+        .file-input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .file-input-button {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 25px;
+            border: none;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-block;
+        }
+
+        .file-input-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(79, 172, 254, 0.3);
+        }
+
+        .supported-formats {
+            margin-top: 15px;
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+
+        .upload-options {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .file-list-item {
+            background: #e3f2fd;
+            padding: 8px 12px;
+            margin: 5px 0;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9em;
+        }
+
+        .file-list-item .file-name {
+            font-weight: bold;
+            color: #1976d2;
+        }
+
+        .file-list-item .file-size {
+            color: #666;
+            font-size: 0.8em;
+        }
+
+        .analyze-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .analyze-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .analyze-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4facfe;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .result-section {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border-left: 5px solid #4facfe;
+        }
+
+        .result-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .system-prompt {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            max-height: 500px;
+            overflow-y: auto;
+            border: 1px solid #4a5568;
+        }
+
+        .copy-button {
+            background: #48bb78;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-size: 0.9em;
+            transition: background 0.3s ease;
+        }
+
+        .copy-button:hover {
+            background: #38a169;
+        }
+
+        .error {
+            background: #fed7d7;
+            color: #c53030;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 5px solid #e53e3e;
+        }
+
+        .success {
+            background: #c6f6d5;
+            color: #2f855a;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 5px solid #48bb78;
+        }
+
+        .file-info {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            display: none;
+        }
+
+        .file-info.show {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 10px;
+            }
+            
+            .main-content {
+                padding: 20px;
+            }
+            
+            .header {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Call Transcript Analyzer</h1>
+            <p>Upload your call transcripts and generate detailed system prompts for conversational AI bots</p>
+        </div>
+
+        <div class="main-content">
+            <div class="upload-section" id="uploadSection">
+                <h2>📁 Upload Your Transcript Files</h2>
+                <p>Drag and drop your files here or click to browse</p>
+                <p><small>You can upload multiple files at once for comprehensive analysis</small></p>
+                
+                <div class="file-input-wrapper">
+                    <input type="file" id="fileInput" class="file-input" accept=".pdf,.docx,.doc,.xlsx,.xls,.csv" multiple>
+                    <button class="file-input-button">Choose Files</button>
+                </div>
+                
+                <div class="supported-formats">
+                    <strong>Supported formats:</strong> PDF, Word (.docx), Excel (.xlsx, .xls), CSV<br>
+                    <strong>Multiple files:</strong> Upload several transcripts for comprehensive analysis
+                </div>
+                
+                <div class="file-info" id="fileInfo">
+                    <div id="fileList"></div>
+                </div>
+                
+                <div class="upload-options">
+                    <button class="analyze-button" id="analyzeSingleButton" disabled style="display: none;">
+                        🔍 Analyze Single File
+                    </button>
+                    <button class="analyze-button" id="analyzeMultipleButton" disabled style="display: none;">
+                        🔍 Analyze Multiple Files & Generate Comprehensive Prompt
+                    </button>
+                </div>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p id="loadingText">Analyzing transcript and generating system prompt...</p>
+                <p><small>This may take a few moments</small></p>
+            </div>
+
+            <div class="results" id="results">
+                <div class="result-section">
+                    <h3>📊 Analysis Summary</h3>
+                    <div id="analysisSummary"></div>
+                </div>
+
+                <div class="result-section">
+                    <h3>🤖 Generated System Prompt</h3>
+                    <p><em>Complete system prompt generated based on conversation patterns found in your transcript</em></p>
+                    <div class="system-prompt" id="systemPrompt"></div>
+                    <button class="copy-button" onclick="copySystemPrompt()">📋 Copy System Prompt</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const analyzeSingleButton = document.getElementById('analyzeSingleButton');
+        const analyzeMultipleButton = document.getElementById('analyzeMultipleButton');
+        const uploadSection = document.getElementById('uploadSection');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileList = document.getElementById('fileList');
+
+        // File input change handler
+        fileInput.addEventListener('change', function(e) {
+            const files = e.target.files;
+            if (files.length > 0) {
+                displayFileList(files);
+                fileInfo.classList.add('show');
+                
+                if (files.length === 1) {
+                    analyzeSingleButton.style.display = 'inline-block';
+                    analyzeMultipleButton.style.display = 'none';
+                    analyzeSingleButton.disabled = false;
+                } else {
+                    analyzeSingleButton.style.display = 'none';
+                    analyzeMultipleButton.style.display = 'inline-block';
+                    analyzeMultipleButton.disabled = false;
+                }
+            } else {
+                fileInfo.classList.remove('show');
+                analyzeSingleButton.disabled = true;
+                analyzeMultipleButton.disabled = true;
+                analyzeSingleButton.style.display = 'none';
+                analyzeMultipleButton.style.display = 'none';
+            }
+        });
+
+        function displayFileList(files) {
+            fileList.innerHTML = '';
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-list-item';
+                fileItem.innerHTML = `
+                    <span class="file-name">${file.name}</span>
+                    <span class="file-size">${formatFileSize(file.size)}</span>
+                `;
+                fileList.appendChild(fileItem);
+            }
+        }
+
+        // Drag and drop handlers
+        uploadSection.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+
+        uploadSection.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+        });
+
+        uploadSection.addEventListener('drop', function(e) {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                const event = new Event('change', { bubbles: true });
+                fileInput.dispatchEvent(event);
+            }
+        });
+
+        // Single file analyze button click handler
+        analyzeSingleButton.addEventListener('click', async function() {
+            const files = fileInput.files;
+            if (files.length !== 1) {
+                showError('Please select exactly one file for single file analysis.');
+                return;
+            }
+            await analyzeFiles(files, false);
+        });
+
+        // Multiple files analyze button click handler
+        analyzeMultipleButton.addEventListener('click', async function() {
+            const files = fileInput.files;
+            if (files.length < 2) {
+                showError('Please select multiple files for comprehensive analysis.');
+                return;
+            }
+            await analyzeFiles(files, true);
+        });
+
+        async function analyzeFiles(files, isMultiple) {
+            // Show loading
+            loading.style.display = 'block';
+            results.style.display = 'none';
+            analyzeSingleButton.disabled = true;
+            analyzeMultipleButton.disabled = true;
+
+            // Update loading text based on file count
+            const loadingText = document.getElementById('loadingText');
+            if (isMultiple) {
+                loadingText.textContent = `Analyzing ${files.length} transcripts and generating comprehensive system prompt...`;
+            } else {
+                loadingText.textContent = 'Analyzing transcript and generating system prompt...';
+            }
+
+            try {
+                const formData = new FormData();
+                
+                if (isMultiple) {
+                    // Add all files for multiple upload
+                    for (let i = 0; i < files.length; i++) {
+                        formData.append('files', files[i]);
+                    }
+                    
+                    const response = await fetch('/upload-multiple-transcripts', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        displayMultipleResults(data);
+                        showSuccess('Multiple files analyzed successfully!');
+                    } else {
+                        showError(data.detail || 'An error occurred during analysis.');
+                    }
+                } else {
+                    // Single file upload
+                    formData.append('file', files[0]);
+                    
+                    const response = await fetch('/upload-transcript', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        displaySingleResults(data);
+                        showSuccess('File analyzed successfully!');
+                    } else {
+                        showError(data.detail || 'An error occurred during analysis.');
+                    }
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            } finally {
+                loading.style.display = 'none';
+                analyzeSingleButton.disabled = false;
+                analyzeMultipleButton.disabled = false;
+            }
+        }
+
+        function displaySingleResults(data) {
+            const analysis = data.analysis;
+            
+            // Display analysis summary
+            const summaryHtml = `
+                <p><strong>File:</strong> ${data.filename}</p>
+                <p><strong>Transcript Length:</strong> ${analysis.transcript_length} characters</p>
+                <p><strong>Analysis Date:</strong> ${new Date(analysis.analysis_timestamp).toLocaleString()}</p>
+                <p><strong>Generated Prompt Length:</strong> ${analysis.prompt_length} characters</p>
+                <p><em>System prompt automatically generated based on conversation patterns in your transcript</em></p>
+            `;
+            document.getElementById('analysisSummary').innerHTML = summaryHtml;
+
+            // Display system prompt
+            document.getElementById('systemPrompt').textContent = analysis.system_prompt;
+
+            // Show results
+            results.style.display = 'block';
+            results.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function displayMultipleResults(data) {
+            const analysis = data.analysis;
+            
+            // Create file summary
+            const processedFiles = data.processed_files.filter(f => f.status === 'processed');
+            const errorFiles = data.processed_files.filter(f => f.status === 'error');
+            
+            let filesSummary = `<strong>Successfully processed files:</strong><br>`;
+            processedFiles.forEach(file => {
+                filesSummary += `• ${file.filename} (${file.content_length} chars)<br>`;
+            });
+            
+            if (errorFiles.length > 0) {
+                filesSummary += `<br><strong>Files with errors:</strong><br>`;
+                errorFiles.forEach(file => {
+                    filesSummary += `• ${file.filename} - ${file.error}<br>`;
+                });
+            }
+            
+            // Display analysis summary
+            const summaryHtml = `
+                <p><strong>Total Files:</strong> ${data.total_files}</p>
+                <p><strong>Successfully Processed:</strong> ${analysis.files_processed}</p>
+                <p><strong>Combined Transcript Length:</strong> ${analysis.total_transcript_length} characters</p>
+                <p><strong>Analysis Date:</strong> ${new Date(analysis.analysis_timestamp).toLocaleString()}</p>
+                <p><strong>Generated Prompt Length:</strong> ${analysis.prompt_length} characters</p>
+                <div style="margin-top: 15px; padding: 10px; background: #f0f8ff; border-radius: 5px; font-size: 0.9em;">
+                    ${filesSummary}
+                </div>
+                <p><em>Comprehensive system prompt generated based on patterns across all uploaded transcripts</em></p>
+            `;
+            document.getElementById('analysisSummary').innerHTML = summaryHtml;
+
+            // Display system prompt
+            document.getElementById('systemPrompt').textContent = analysis.system_prompt;
+
+            // Show results
+            results.style.display = 'block';
+            results.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function copySystemPrompt() {
+            const systemPrompt = document.getElementById('systemPrompt').textContent;
+            navigator.clipboard.writeText(systemPrompt).then(function() {
+                const button = event.target;
+                const originalText = button.textContent;
+                button.textContent = '✅ Copied!';
+                button.style.background = '#48bb78';
+                
+                setTimeout(function() {
+                    button.textContent = originalText;
+                    button.style.background = '#48bb78';
+                }, 2000);
+            }).catch(function(err) {
+                console.error('Could not copy text: ', err);
+                showError('Could not copy to clipboard. Please select and copy manually.');
+            });
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function showError(message) {
+            const existingError = document.querySelector('.error');
+            if (existingError) existingError.remove();
+
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = message;
+            document.querySelector('.main-content').insertBefore(errorDiv, document.querySelector('.upload-section'));
+            
+            setTimeout(() => errorDiv.remove(), 5000);
+        }
+
+        function showSuccess(message) {
+            const existingSuccess = document.querySelector('.success');
+            if (existingSuccess) existingSuccess.remove();
+
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success';
+            successDiv.textContent = message;
+            document.querySelector('.main-content').insertBefore(successDiv, document.querySelector('.upload-section'));
+            
+            setTimeout(() => successDiv.remove(), 5000);
+        }
+    </script>
+</body>
+</html>
